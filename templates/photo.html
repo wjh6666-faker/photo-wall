@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🖼️ 吴佳豪和苏小涵的照片墙</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #1a1a2e;
+            color: white;
+            min-height: 100vh;
+        }
+        .header {
+            background: rgba(0,0,0,0.5);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .header h1 { font-size: 20px; }
+        .upload-btn {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            font-size: 15px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .upload-btn:hover { transform: scale(1.05); }
+        .upload-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 12px;
+            padding: 20px;
+        }
+        .photo-card {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            aspect-ratio: 1;
+            cursor: pointer;
+            transition: transform 0.3s;
+            background: rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .photo-card:hover { transform: scale(1.03); }
+        .photo-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .photo-card .overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0);
+            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .photo-card:hover .overlay { background: rgba(0,0,0,0.5); }
+        .delete-btn {
+            display: none;
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .photo-card:hover .delete-btn { display: block; }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 80px 20px;
+            opacity: 0.5;
+        }
+        .empty-state .icon { font-size: 80px; margin-bottom: 20px; }
+        .empty-state p { font-size: 18px; }
+
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        .lightbox.active { display: flex; }
+        .lightbox img {
+            max-width: 90%;
+            max-height: 80vh;
+            border-radius: 8px;
+        }
+        .lightbox .close {
+            position: absolute;
+            top: 20px; right: 30px;
+            font-size: 40px;
+            color: white;
+            cursor: pointer;
+        }
+
+        #fileInput { display: none; }
+
+        /* 密码弹窗 */
+        .modal-bg {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-bg.hidden { display: none; }
+        .modal-box {
+            background: #1e1e3a;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            max-width: 340px;
+            width: 90%;
+        }
+        .modal-box .icon { font-size: 50px; margin-bottom: 10px; }
+        .modal-box h3 { font-size: 18px; margin-bottom: 15px; }
+        .modal-box input {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 18px;
+            text-align: center;
+            letter-spacing: 6px;
+            border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.05);
+            color: white;
+            outline: none;
+            margin-bottom: 5px;
+        }
+        .modal-box input:focus { border-color: #f093fb; }
+        .modal-box .modal-btn {
+            width: 100%;
+            margin-top: 12px;
+            padding: 12px;
+            font-size: 15px;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .modal-box .cancel-btn {
+            background: rgba(255,255,255,0.1);
+            margin-top: 8px;
+        }
+        .modal-box .error { color: #ff4757; font-size: 13px; margin-top: 5px; display: none; }
+        .modal-box .error.show { display: block; }
+
+        /* 加载提示 */
+        .loading {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 40px;
+            opacity: 0.6;
+        }
+
+        @media (max-width: 600px) {
+            .header { padding: 10px 15px; }
+            .header h1 { font-size: 16px; }
+            .upload-btn { padding: 10px 18px; font-size: 13px; }
+            .gallery { grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🖼️ 吴佳豪和苏小涵的照片墙</h1>
+        <div>
+            <button class="upload-btn" onclick="askUpload()" id="uploadBtn">＋ 上传照片</button>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*" multiple onchange="doUpload(event)">
+
+    <div class="gallery" id="gallery">
+        <div class="loading">加载中...</div>
+    </div>
+
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <span class="close">&times;</span>
+        <img id="lightboxImg" src="" alt="预览">
+    </div>
+
+    <!-- 密码弹窗 -->
+    <div class="modal-bg hidden" id="pwdModal">
+        <div class="modal-box">
+            <div class="icon">🔒</div>
+            <h3 id="pwdTitle">请输入密码</h3>
+            <input type="password" id="pwdInput" placeholder="••••••"
+                   onkeydown="if(event.key==='Enter') submitPwd()">
+            <p class="error" id="pwdError">❌ 密码错误</p>
+            <button class="modal-btn" onclick="submitPwd()" id="pwdBtn">确 定</button>
+            <button class="modal-btn cancel-btn" onclick="cancelPwd()">取 消</button>
+        </div>
+    </div>
+
+    <script>
+        let currentAction = null;  // "upload" | "delete"
+        let currentFilename = null;  // 删除时的文件名
+
+        // ===== 加载照片列表 =====
+        async function loadGallery() {
+            const gallery = document.getElementById("gallery");
+            try {
+                const res = await fetch("/api/photos");
+                const photos = await res.json();
+
+                if (!photos.length) {
+                    gallery.innerHTML = `<div class="empty-state"><div class="icon">📷</div><p>还没有照片，点击"上传照片"一起分享吧！</p></div>`;
+                    return;
+                }
+                gallery.innerHTML = photos.map(p => `
+                    <div class="photo-card">
+                        <img src="${p.url}" alt="${p.filename}" loading="lazy"
+                             onclick="openLightbox('${p.url}')">
+                        <div class="overlay">
+                            <button class="delete-btn"
+                                    onclick="event.stopPropagation();askDelete('${p.filename}')">🗑 删除</button>
+                        </div>
+                    </div>
+                `).join("");
+            } catch (e) {
+                gallery.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><p>加载失败，请刷新页面重试</p></div>`;
+            }
+        }
+
+        // ===== 大图预览 =====
+        function openLightbox(src) {
+            document.getElementById("lightboxImg").src = src;
+            document.getElementById("lightbox").classList.add("active");
+        }
+        function closeLightbox() {
+            document.getElementById("lightbox").classList.remove("active");
+        }
+
+        // ===== 上传流程 =====
+        function askUpload() {
+            currentAction = "upload";
+            document.getElementById("pwdTitle").textContent = "输入密码上传照片";
+            document.getElementById("pwdInput").value = "";
+            document.getElementById("pwdError").classList.remove("show");
+            document.getElementById("pwdModal").classList.remove("hidden");
+            document.getElementById("pwdInput").focus();
+        }
+
+        function doUpload(event) {
+            const files = event.target.files;
+            if (!files.length) return;
+
+            const pwd = sessionStorage.getItem("photo_pwd") || "";
+            const formData = new FormData();
+            formData.append("password", pwd);
+            for (const f of files) { formData.append("photos", f); }
+
+            fetch("/api/upload", { method: "POST", body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.ok) {
+                        loadGallery();
+                    } else {
+                        alert("上传失败：" + data.error);
+                    }
+                });
+            event.target.value = "";
+        }
+
+        // ===== 删除流程 =====
+        function askDelete(filename) {
+            currentAction = "delete";
+            currentFilename = filename;
+            document.getElementById("pwdTitle").textContent = "输入密码删除照片";
+            document.getElementById("pwdInput").value = "";
+            document.getElementById("pwdError").classList.remove("show");
+            document.getElementById("pwdModal").classList.remove("hidden");
+            document.getElementById("pwdInput").focus();
+        }
+
+        function doDelete() {
+            const pwd = document.getElementById("pwdInput").value;
+            const formData = new FormData();
+            formData.append("password", pwd);
+            formData.append("filename", currentFilename);
+
+            fetch("/api/delete", { method: "POST", body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.ok) {
+                        sessionStorage.setItem("photo_pwd", pwd);
+                        document.getElementById("pwdModal").classList.add("hidden");
+                        loadGallery();
+                    } else {
+                        document.getElementById("pwdError").textContent = "❌ " + data.error;
+                        document.getElementById("pwdError").classList.add("show");
+                    }
+                });
+        }
+
+        // ===== 密码弹窗 =====
+        function submitPwd() {
+            const pwd = document.getElementById("pwdInput").value;
+            if (!pwd) return;
+
+            // 用 /api/verify 验证密码
+            const formData = new FormData();
+            formData.append("password", pwd);
+            fetch("/api/verify", { method: "POST", body: formData })
+                .then(r => {
+                    if (!r.ok) {
+                        document.getElementById("pwdError").classList.add("show");
+                        document.getElementById("pwdInput").value = "";
+                        return;
+                    }
+                    sessionStorage.setItem("photo_pwd", pwd);
+                    document.getElementById("pwdModal").classList.add("hidden");
+                    if (currentAction === "upload") {
+                        document.getElementById("fileInput").click();
+                    } else {
+                        doDelete();
+                    }
+                });
+        }
+
+        function cancelPwd() {
+            document.getElementById("pwdModal").classList.add("hidden");
+        }
+
+        // 初次加载
+        loadGallery();
+    </script>
+</body>
+</html>
